@@ -1,12 +1,11 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:provider/provider.dart';
 import 'package:sleman_akses_mobile/core/network/api_client.dart';
 import 'package:sleman_akses_mobile/core/theme/app_theme.dart';
-import 'package:sleman_akses_mobile/features/home/logic/home_controller.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:sleman_akses_mobile/features/report/ui/screens/report_detail_screen.dart';
+import 'package:sleman_akses_mobile/features/report/ui/widgets/offline_queue_banner.dart';
 
 class ReportHistoryScreen extends StatefulWidget {
   const ReportHistoryScreen({super.key});
@@ -165,7 +164,12 @@ class _ReportHistoryScreenState extends State<ReportHistoryScreen>
           ],
         ),
       ),
-      body: _buildBody(),
+      body: Column(
+        children: [
+          const OfflineQueueBanner(),
+          Expanded(child: _buildBody()),
+        ],
+      ),
     );
   }
 

@@ -9,9 +9,14 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:uuid/uuid.dart';
+
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/system_response_dialog.dart';
+import '../../data/models/report_outbox_item.dart';
+import '../../data/services/report_sync_service.dart';
 import 'success_report_screen.dart';
 
 class CreateReportScreen extends StatefulWidget {
@@ -798,6 +803,72 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
       builder: (context) => SystemResponseDialog.loading(),
     );
 
+    // Generate Client-Side Idempotency Key (UUID v4)
+    final reportUuid = const Uuid().v4();
+
+    // Check offline status
+    bool isOffline = false;
+    try {
+      final connectivity = await Connectivity().checkConnectivity();
+      isOffline = !connectivity.any((r) => r != ConnectivityResult.none);
+    } catch (_) {
+      isOffline = false;
+    }
+
+    if (isOffline) {
+      // OFFLINE FALLBACK: Simpan ke Hive Outbox
+      final outboxItem = ReportOutboxItem(
+        uuid: reportUuid,
+        latitude: _position?.latitude ?? -7.7118,
+        longitude: _position?.longitude ?? 110.3957,
+        localPhotoPaths: _photos.map((p) => p.path).toList(),
+        hasRamp: _hasRamp,
+        hasElevator: _hasElevator,
+        hasDisabledToilet: _hasDisabledToilet,
+        hasDisabledParking: _hasDisabledParking,
+        status: 'pending',
+      );
+
+      await ReportSyncService().enqueue(outboxItem);
+
+      if (mounted) {
+        final ramp = _hasRamp;
+        final elevator = _hasElevator;
+        final toilet = _hasDisabledToilet;
+        final parking = _hasDisabledParking;
+
+        _draft.clear();
+        Navigator.pop(context); // Dismiss loading dialog
+
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => SystemResponseDialog.success(
+            imagePath: 'public/konfirmasi-titik-lokasi-unactive.svg',
+            title: 'Laporan Tersimpan Offline!',
+            description:
+                'Koneksi internet tidak terdeteksi (Blank Spot). Laporan Anda telah diamankan di perangkat dengan kunci idempotensi dan akan disinkronkan otomatis saat online.',
+            buttonText: 'Lanjutkan',
+            onButtonPressed: () {
+              Navigator.pop(context);
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SuccessReportScreen(
+                    hasRamp: ramp,
+                    hasElevator: elevator,
+                    hasDisabledToilet: toilet,
+                    hasDisabledParking: parking,
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      }
+      return;
+    }
+
     try {
       List<String> uploadedUrls = [];
       for (var photo in _photos) {
@@ -816,8 +887,10 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
 
       final headers = Map<String, String>.from(ApiClient.headers);
       headers.remove('Content-Type');
+      headers['Idempotency-Key'] = reportUuid; // Proteksi Idempotensi
       request.headers.addAll(headers);
 
+      request.fields['uuid'] = reportUuid;
       if (_position != null) {
         request.fields['latitude'] = _position!.latitude.toString();
         request.fields['longitude'] = _position!.longitude.toString();
@@ -831,14 +904,12 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
       request.fields['categories[1][available]'] = _hasElevator ? '1' : '0';
 
       request.fields['categories[2][id]'] = '2';
-      request.fields['categories[2][available]'] = _hasDisabledToilet
-          ? '1'
-          : '0';
+      request.fields['categories[2][available]'] =
+          _hasDisabledToilet ? '1' : '0';
 
       request.fields['categories[3][id]'] = '3';
-      request.fields['categories[3][available]'] = _hasDisabledParking
-          ? '1'
-          : '0';
+      request.fields['categories[3][available]'] =
+          _hasDisabledParking ? '1' : '0';
 
       request.fields['photo_url'] = uploadedUrls.join(',');
 
@@ -881,14 +952,53 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
         }
       }
     } catch (e) {
+      // Fallback ke Hive outbox jika error koneksi saat transmisi
+      final outboxItem = ReportOutboxItem(
+        uuid: reportUuid,
+        latitude: _position?.latitude ?? -7.7118,
+        longitude: _position?.longitude ?? 110.3957,
+        localPhotoPaths: _photos.map((p) => p.path).toList(),
+        hasRamp: _hasRamp,
+        hasElevator: _hasElevator,
+        hasDisabledToilet: _hasDisabledToilet,
+        hasDisabledParking: _hasDisabledParking,
+        status: 'pending',
+      );
+
+      await ReportSyncService().enqueue(outboxItem);
+
       if (mounted) {
+        final ramp = _hasRamp;
+        final elevator = _hasElevator;
+        final toilet = _hasDisabledToilet;
+        final parking = _hasDisabledParking;
+
+        _draft.clear();
         Navigator.pop(context); // Dismiss loading dialog
+
         showDialog(
           context: context,
-          builder: (context) => SystemResponseDialog.error(
-            title: 'Terjadi Kesalahan',
-            description: e.toString(),
-            onButtonPressed: () => Navigator.pop(context),
+          barrierDismissible: false,
+          builder: (context) => SystemResponseDialog.success(
+            imagePath: 'public/konfirmasi-titik-lokasi-unactive.svg',
+            title: 'Laporan Diamankan Offline!',
+            description:
+                'Gagal menghubungi server karena fluktuasi sinyal. Data laporan Anda telah diamankan di antrean offline lokal dan akan disinkronkan otomatis saat jaringan pulih.',
+            buttonText: 'Lanjutkan',
+            onButtonPressed: () {
+              Navigator.pop(context);
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SuccessReportScreen(
+                    hasRamp: ramp,
+                    hasElevator: elevator,
+                    hasDisabledToilet: toilet,
+                    hasDisabledParking: parking,
+                  ),
+                ),
+              );
+            },
           ),
         );
       }
