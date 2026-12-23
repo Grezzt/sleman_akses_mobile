@@ -6,6 +6,9 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'home_screen.dart';
+import '../../../community/data/services/community_sync_service.dart';
+import '../../../community/ui/screens/facility_feedback_screen.dart';
+import '../../../community/ui/widgets/community_section.dart';
 
 class FacilityDetailScreen extends StatelessWidget {
   final MapLocation location;
@@ -277,6 +280,12 @@ class FacilityDetailScreen extends StatelessWidget {
 
             const SizedBox(height: 24),
 
+            CommunitySection(location: location),
+            const SizedBox(height: 16),
+            _buildFeedbackButton(context),
+
+            const SizedBox(height: 16),
+
             // Tombol Mulai Navigasi Langsung ke Fasilitas Ini
             Container(
               decoration: BoxDecoration(
@@ -321,6 +330,103 @@ class FacilityDetailScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildFeedbackButton(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: CommunitySyncService().pendingCountNotifier,
+      builder: (context, pendingCount, _) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (pendingCount > 0)
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.warning, width: 1.5),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.cloud_off,
+                      color: AppTheme.warning,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '$pendingCount pengaduan/konfirmasi menunggu sinkronisasi offline.',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF78350F),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppTheme.primary, width: 1.5),
+                color: AppTheme.surface,
+                boxShadow: const [
+                  BoxShadow(
+                    color: AppTheme.secondary,
+                    offset: Offset(4, 4),
+                    blurRadius: 0,
+                  ),
+                ],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => FacilityFeedbackScreen(location: location),
+                      ),
+                    );
+                  },
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.outlined_flag_rounded,
+                          color: AppTheme.primary,
+                        ),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Laporkan Perubahan Fasilitas',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.primary,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppTheme.primary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
