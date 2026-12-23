@@ -74,9 +74,23 @@ Protected (middleware: auth:sanctum):
 - POST /api/v1/auth/logout -> Api\AuthController@logout
 - GET /api/v1/profile -> Api\ProfileController@show
 - PUT /api/v1/profile -> Api\ProfileController@update
+- PUT /api/v1/profile/password -> Api\ProfileController@updatePassword
+- GET /api/v1/reports/stats -> Api\ReportController@stats
 - GET /api/v1/reports -> Api\ReportController@index
 - POST /api/v1/reports -> Api\ReportController@store
 - GET /api/v1/reports/{id} -> Api\ReportController@show
+- GET /api/v1/media -> Api\MediaController@index
+- POST /api/v1/media/upload -> Api\MediaController@upload
+- DELETE /api/v1/media/{id} -> Api\MediaController@destroy
+- GET /api/v1/notifications -> Api\NotificationController@index
+- POST /api/v1/notifications/read-all -> Api\NotificationController@markAllAsRead
+- PATCH /api/v1/notifications/{id}/read -> Api\NotificationController@markAsRead
+- DELETE /api/v1/notifications/{id} -> Api\NotificationController@destroy
+
+Public (tambahan):
+
+- GET /api/v1/news -> Api\NewsController@index
+- GET /api/v1/news/{id} -> Api\NewsController@show
 
 ## 3. Dokumentasi Modul (MVC + Service + Repository)
 
@@ -242,12 +256,13 @@ Komponen:
 Validasi request:
 
 - latitude, longitude (range valid)
-- photo (jpg/jpeg/png, max 5MB)
+- photo_url (string URL HTTPS hasil upload endpoint `/api/v1/media/upload`)
 - categories[]: id (exists) + available (boolean)
 
 Alur ringkas:
 
-- Upload foto -> simpan report -> detail -> init validation pending.
+- Upload foto via `POST /api/v1/media/upload` (multipart `photo`, jpg/jpeg/png, max 5MB) -> server resize & upload ke Cloudinary -> simpan report dengan `photo_url` -> detail -> init validation pending.
+- Aplikasi mobile tidak menyimpan kredensial Cloudinary (`apiKey`/`apiSecret`); seluruh upload foto laporan melewati backend terautentikasi.
 
 ### 3.11 Modul API Peta & Kategori
 
@@ -260,9 +275,21 @@ Komponen:
 
 Fitur:
 
-- List lokasi terpublikasi.
+- List lokasi terpublikasi (hanya lokasi aktif).
 - Detail lokasi terpublikasi.
 - List kategori fasilitas.
+
+### 3.12 Modul Notifikasi Mobile
+
+- Lonceng notifikasi di Beranda dengan badge jumlah belum dibaca.
+- Halaman daftar notifikasi status laporan (`approved`/`rejected`) dari `GET /api/v1/notifications`.
+- Aksi tandai dibaca, tandai semua dibaca, hapus notifikasi.
+- Ketuk notifikasi status laporan untuk membuka tab Riwayat Laporan.
+- Halaman Pengaturan Notifikasi (preferensi lokal via SharedPreferences).
+- Halaman Tentang Aplikasi dan Kebijakan Privasi.
+- Edit Profil mendukung perubahan nama lengkap dan email.
+- Lupa Kata Sandi: `ForgotPasswordScreen` → `POST /auth/forgot-password` → `ResetPasswordScreen` → `POST /auth/reset-password`.
+- Push Notification FCM: registrasi device token (`POST /notifications/device-token`), notifikasi sistem Android di luar aplikasi, dan local notification saat foreground. Konfigurasi mobile: `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET` di `.env` dan/atau ganti `android/app/google-services.json` placeholder dengan file asli dari Firebase Console (package `com.example.sleman_akses_mobile`). Konfigurasi backend: `FIREBASE_PROJECT_ID` + `FIREBASE_SERVICE_ACCOUNT_JSON`/`FIREBASE_SERVICE_ACCOUNT_PATH`.
 
 ## 4. Dokumentasi Per Folder Utama
 

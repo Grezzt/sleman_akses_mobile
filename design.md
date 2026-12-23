@@ -96,7 +96,7 @@ Peta digunakan di banyak bagian aplikasi dengan perlakuan berbeda:
 Ilustrasi maskot dalam format **SVG** digunakan secara luas untuk menghidupkan antarmuka:
 - `konfirmasi-titik-lokasi-unactive.svg`: Dialog sukses (standar).
 - `maskot-nangis.svg`: Dialog error atau status penolakan.
-- `maskot-genit.svg` / `maskot-side-eye.svg`: Penghias *header* form profil, pengaturan, dan berita (*coming soon*).
+- `maskot-genit.svg` / `maskot-side-eye.svg`: Penghias *header* form profil, pengaturan, dan halaman info.
 - `onboarding slide 3.svg`: Ilustrasi keamanan pada form Ubah Kata Sandi.
 - *Icon Set*: Ikon fasilitas seperti `toilet-difabel.svg`, `parkir-difabel.svg`, `ramp.svg`, `lift.svg` dengan warna aksen `Primary`.
 
@@ -110,7 +110,7 @@ Ilustrasi maskot dalam format **SVG** digunakan secara luas untuk menghidupkan a
 Menu utama pada layar *Home* menggunakan `NavigationBar` (M3) dengan indikator aktif berupa siluet *pill*.
 1. **Eksplor**: Menampilkan peta persebaran interaktif dengan *Search bar* melayang bergaya *Solid Shadow*.
 2. **Fasilitas**: Menampilkan daftar fasilitas dalam mode *List* / *Card*.
-3. **Berita**: Menu rintisan (saat ini menampilkan `SystemResponseDialog` dengan status "Segera Hadir").
+3. **Berita**: Menampilkan daftar artikel edukasi & berita aksesibilitas dari API (`/news`) dengan filter kategori, pencarian, penanda sudah/belum dibaca, dan Text-to-Speech (TTS).
 4. **Riwayat**: Halaman *Tabbed View* untuk memantau status Laporan pengguna.
 5. **Profil**: Halaman pengaturan akun.
 
@@ -120,16 +120,18 @@ Menu utama pada layar *Home* menggunakan `NavigationBar` (M3) dengan indikator a
 
 ### 8.1 Auth
 - **Login & Register**: Form layar penuh untuk autentikasi *Sanctum*. Menampilkan *SystemResponseDialog* saat sukses/gagal.
+- **Lupa Kata Sandi**: Layar `ForgotPasswordScreen` mengirim permintaan reset ke API, dilanjutkan `ResetPasswordScreen` untuk memasukkan kode reset dan kata sandi baru.
 
 ### 8.2 Menu Utama (Beranda)
 - Menampilkan *Map* yang secara dinamis mengambil data fasilitas (`/map`).
 - Pengguna dapat mengetuk ikon *marker* di peta yang memunculkan `BottomSheet` pratinjau lokasi, kemudian dialihkan ke *Detail Fasilitas*.
 
 ### 8.3 Pembuatan Laporan (Create Report Screen)
-- Alur *wizard* (berkelanjutan) di dalam 1 layar tanpa perlu berpindah *page*.
-- **Tahap 1**: Upload foto berganda (unggah langsung ke Cloudinary), isi deskripsi, kategori.
-- **Tahap 2**: *Geo-tagging* via map interaktif.
-- **Tahap 3**: Pratinjau laporan dengan **Peta Statis** lokasi dan daftar foto, sebelum menekan tombol Kirim.
+- Alur *wizard* final (berkelanjutan) di dalam 1 layar tanpa perlu berpindah *page*.
+- **Tahap 1**: Konfirmasi lokasi GPS perangkat (ekstraksi koordinat aktif).
+- **Tahap 2**: Ambil foto fasilitas melalui kamera (tanpa galeri).
+- **Tahap 3**: Checklist 4 kategori final (Ramp, Lift, Toilet Difabel, Parkir Khusus Difabel), lalu konfirmasi dan kirim laporan.
+- Foto diunggah melalui endpoint backend terautentikasi (`POST /api/v1/media/upload`); aplikasi mobile tidak menyimpan kredensial Cloudinary. Saat offline, laporan masuk antrean lokal Hive dan disinkronkan otomatis saat jaringan pulih.
 
 ### 8.4 Riwayat Laporan (Report History)
 - Terdiri dari 4 *Tab*: Semua, Menunggu, Disetujui, Ditolak.
@@ -138,9 +140,11 @@ Menu utama pada layar *Home* menggunakan `NavigationBar` (M3) dengan indikator a
 
 ### 8.5 Tab Profil & Pengaturan
 - **Header Profil**: Mengambil data API dinamis `GET /reports/stats` untuk menampilkan total laporan (Dikirim, Disetujui, Ditolak). Tampilan membulat dengan inisial nama.
-- **Edit Profil**: Form terpusat (*centered*) dengan maskot, pembaruan nama asli via `PUT /profile`.
+- **Edit Profil**: Form terpusat (*centered*) dengan maskot, pembaruan nama lengkap & email via `PUT /profile`.
 - **Ubah Kata Sandi**: Form keamanan terpusat dengan maskot keamanan, validasi kata sandi lama, sandi baru via `PUT /profile/password`.
-- **Menu Ekstra**: Notifikasi, Tentang, Kebijakan Privasi (Saat ini diintegrasikan dengan `SystemResponseDialog` "Segera Hadir").
+- **Notifikasi**: Ikon lonceng di Beranda menampilkan badge jumlah belum dibaca dan halaman daftar notifikasi status laporan (`GET /notifications`, tandai dibaca, hapus).
+- **Push Notification (FCM)**: `PushNotificationService` menginisialisasi Firebase dari konfigurasi `.env` (`FIREBASE_*`), mendaftarkan device token ke backend, menampilkan notifikasi sistem Android saat aplikasi di background/terminated (payload `notification`), dan menampilkan local notification via `flutter_local_notifications` saat foreground. Kanal Android: `sleman_akses_reports`.
+- **Menu Ekstra**: Pengaturan Notifikasi (toggle preferensi tersimpan lokal), Tentang Aplikasi, dan Kebijakan Privasi sudah terimplementasi sebagai halaman penuh.
 
 ---
 *Dokumentasi ini mencerminkan struktur fungsionalitas & estetika aplikasi versi produksi (terkini).*
