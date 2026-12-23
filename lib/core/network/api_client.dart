@@ -13,6 +13,8 @@ class ApiClient {
   static String? _token;
   static final http.Client _client = http.Client();
 
+  static bool get hasToken => _token != null && _token!.isNotEmpty;
+
   static Map<String, String> get headers => {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
