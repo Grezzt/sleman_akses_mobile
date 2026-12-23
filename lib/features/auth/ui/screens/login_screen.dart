@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../logic/auth_controller.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/system_response_dialog.dart';
+import 'forgot_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -227,7 +228,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                   Align(
                                     alignment: Alignment.centerRight,
                                     child: TextButton(
-                                      onPressed: () {},
+                                      onPressed: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                const ForgotPasswordScreen(),
+                                          ),
+                                        );
+                                      },
                                       child: Text(
                                         'Lupa Kata Sandi?',
                                         style: Theme.of(context)

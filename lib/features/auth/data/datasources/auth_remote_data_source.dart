@@ -49,6 +49,42 @@ class AuthRemoteDataSource {
     return _handleResponse(response);
   }
 
+  Future<void> forgotPassword({required String email}) async {
+    ApiClient.ensureBaseUrl();
+    final response = await ApiClient.client
+        .post(
+          Uri.parse('${ApiClient.baseUrl}/auth/forgot-password'),
+          headers: ApiClient.headers,
+          body: jsonEncode({'email': email}),
+        )
+        .timeout(const Duration(seconds: 20));
+
+    _handleResponse(response);
+  }
+
+  Future<void> resetPassword({
+    required String email,
+    required String token,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    ApiClient.ensureBaseUrl();
+    final response = await ApiClient.client
+        .post(
+          Uri.parse('${ApiClient.baseUrl}/auth/reset-password'),
+          headers: ApiClient.headers,
+          body: jsonEncode({
+            'email': email,
+            'token': token,
+            'password': password,
+            'password_confirmation': passwordConfirmation,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+
+    _handleResponse(response);
+  }
+
   Future<void> logout() async {
     ApiClient.ensureBaseUrl();
     final response = await ApiClient.client.post(

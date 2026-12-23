@@ -58,6 +58,24 @@ class AuthRepository {
     return _remote.logout();
   }
 
+  Future<void> forgotPassword(String email) {
+    return _remote.forgotPassword(email: email);
+  }
+
+  Future<void> resetPassword({
+    required String email,
+    required String token,
+    required String password,
+    required String passwordConfirmation,
+  }) {
+    return _remote.resetPassword(
+      email: email,
+      token: token,
+      password: password,
+      passwordConfirmation: passwordConfirmation,
+    );
+  }
+
   Future<void> saveToken(String token) {
     return _storage.saveToken(token);
   }

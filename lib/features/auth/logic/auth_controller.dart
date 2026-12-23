@@ -98,6 +98,52 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  Future<bool> forgotPassword(String email) async {
+    _setLoading(true);
+    _clearErrors();
+    try {
+      await _repository.forgotPassword(email);
+      return true;
+    } on ApiException catch (error) {
+      _errorMessage = error.message;
+      _fieldErrors = error.fieldErrors;
+      return false;
+    } catch (_) {
+      _errorMessage = 'Gagal mengirim permintaan reset kata sandi.';
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<bool> resetPassword({
+    required String email,
+    required String token,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    _setLoading(true);
+    _clearErrors();
+    try {
+      await _repository.resetPassword(
+        email: email,
+        token: token,
+        password: password,
+        passwordConfirmation: passwordConfirmation,
+      );
+      return true;
+    } on ApiException catch (error) {
+      _errorMessage = error.message;
+      _fieldErrors = error.fieldErrors;
+      return false;
+    } catch (_) {
+      _errorMessage = 'Gagal mengatur ulang kata sandi.';
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
   Future<void> logout() async {
     _setLoading(true);
     try {
