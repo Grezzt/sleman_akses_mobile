@@ -17,6 +17,7 @@ class EditProfileScreen extends StatefulWidget {
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   final _fullNameController = TextEditingController();
+  final _emailController = TextEditingController();
 
   @override
   void initState() {
@@ -24,12 +25,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final user = context.read<AuthController>().user;
     if (user != null) {
       _fullNameController.text = user.fullName;
+      _emailController.text = user.email;
     }
   }
 
   @override
   void dispose() {
     _fullNameController.dispose();
+    _emailController.dispose();
     super.dispose();
   }
 
@@ -38,7 +41,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     final controller = context.read<ProfileController>();
     final success = await controller.updateProfile(
-      fullName: _fullNameController.text,
+      fullName: _fullNameController.text.trim(),
+      email: _emailController.text.trim(),
     );
 
     if (mounted) {
@@ -140,6 +144,41 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
                           return 'Nama lengkap tidak boleh kosong';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Alamat Email',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: InputDecoration(
+                        hintText: 'Masukkan alamat email',
+                        filled: true,
+                        fillColor: Colors.grey[100],
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
+                        errorText: profile.fieldError('email'),
+                      ),
+                      validator: (value) {
+                        final email = value?.trim() ?? '';
+                        if (email.isEmpty) {
+                          return 'Email tidak boleh kosong';
+                        }
+                        if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                            .hasMatch(email)) {
+                          return 'Format email tidak valid';
                         }
                         return null;
                       },

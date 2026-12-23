@@ -60,12 +60,15 @@ class ProfileController extends ChangeNotifier {
     }
   }
 
-  Future<bool> updateProfile({required String fullName}) async {
+  Future<bool> updateProfile({
+    required String fullName,
+    required String email,
+  }) async {
     _isUpdating = true;
     _clearUpdateErrors();
 
     try {
-      await _repository.updateProfile(fullName);
+      await _repository.updateProfile(fullName: fullName, email: email);
       _isUpdating = false;
       notifyListeners();
       return true;

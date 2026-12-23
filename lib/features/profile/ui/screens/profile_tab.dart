@@ -1,21 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/services/push_notification_service.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/system_response_dialog.dart';
 import '../../../auth/logic/auth_controller.dart';
 import '../../logic/profile_controller.dart';
+import 'about_app_screen.dart';
 import 'edit_profile_screen.dart';
 import 'change_password_screen.dart';
+import 'privacy_policy_screen.dart';
+import '../../../notification/ui/screens/notification_settings_screen.dart';
+
+final GlobalKey<ProfileTabState> profileTabKey = GlobalKey<ProfileTabState>();
 
 class ProfileTab extends StatefulWidget {
   const ProfileTab({super.key});
 
   @override
-  State<ProfileTab> createState() => _ProfileTabState();
+  State<ProfileTab> createState() => ProfileTabState();
 }
 
-class _ProfileTabState extends State<ProfileTab> {
+class ProfileTabState extends State<ProfileTab> {
+  Future<void> reload() async {
+    if (!mounted) return;
+    await context.read<ProfileController>().fetchStats();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -116,6 +126,17 @@ class _ProfileTabState extends State<ProfileTab> {
                               color: Colors.white,
                             ),
                           ),
+                          if (user?.email.isNotEmpty == true) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              user!.email,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Colors.white70,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -225,15 +246,11 @@ class _ProfileTabState extends State<ProfileTab> {
                           iconBgColor: AppTheme.primary.withOpacity(0.1),
                           iconColor: AppTheme.primary,
                           onTap: () {
-                            showDialog(
-                              context: context,
-                              builder: (context) => SystemResponseDialog.success(
-                                title: 'Segera Hadir!',
-                                description:
-                                    'Fitur Pengaturan Notifikasi sedang dalam tahap pengembangan.',
-                                imagePath: 'public/maskot-genit.svg',
-                                buttonText: 'Tutup',
-                                onButtonPressed: () => Navigator.pop(context),
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const NotificationSettingsScreen(),
                               ),
                             );
                           },
@@ -245,15 +262,10 @@ class _ProfileTabState extends State<ProfileTab> {
                           iconBgColor: AppTheme.primary.withOpacity(0.1),
                           iconColor: AppTheme.primary,
                           onTap: () {
-                            showDialog(
-                              context: context,
-                              builder: (context) => SystemResponseDialog.success(
-                                title: 'Segera Hadir!',
-                                description:
-                                    'Fitur Tentang Aplikasi sedang dalam tahap pengembangan.',
-                                imagePath: 'public/maskot-genit.svg',
-                                buttonText: 'Tutup',
-                                onButtonPressed: () => Navigator.pop(context),
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const AboutAppScreen(),
                               ),
                             );
                           },
@@ -265,15 +277,11 @@ class _ProfileTabState extends State<ProfileTab> {
                           iconBgColor: AppTheme.primary.withOpacity(0.1),
                           iconColor: AppTheme.primary,
                           onTap: () {
-                            showDialog(
-                              context: context,
-                              builder: (context) => SystemResponseDialog.success(
-                                title: 'Segera Hadir!',
-                                description:
-                                    'Fitur Kebijakan Privasi sedang dalam tahap pengembangan.',
-                                imagePath: 'public/maskot-genit.svg',
-                                buttonText: 'Tutup',
-                                onButtonPressed: () => Navigator.pop(context),
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const PrivacyPolicyScreen(),
                               ),
                             );
                           },
@@ -287,6 +295,42 @@ class _ProfileTabState extends State<ProfileTab> {
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: OutlinedButton.icon(
                     onPressed: () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (dialogContext) => AlertDialog(
+                          title: const Text(
+                            'Keluar Akun',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.primary,
+                            ),
+                          ),
+                          content: const Text(
+                            'Apakah Anda yakin ingin keluar dari akun ini?',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, false),
+                              child: const Text('Batal'),
+                            ),
+                            ElevatedButton(
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, true),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppTheme.error,
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(88, 40),
+                              ),
+                              child: const Text('Keluar'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed != true) return;
+                      if (!context.mounted) return;
+                      await PushNotificationService().unregisterDeviceToken();
+                      if (!context.mounted) return;
                       await context.read<AuthController>().logout();
                       if (context.mounted) {
                         Navigator.of(context).pushReplacementNamed('/login');

@@ -4,13 +4,17 @@ import '../../../../core/errors/api_exception.dart';
 import '../../../../core/network/api_client.dart';
 
 class ProfileRepository {
-  Future<Map<String, dynamic>> updateProfile(String fullName) async {
+  Future<Map<String, dynamic>> updateProfile({
+    required String fullName,
+    required String email,
+  }) async {
     final uri = Uri.parse('${ApiClient.baseUrl}/profile');
     final response = await http.put(
       uri,
       headers: ApiClient.headers,
       body: jsonEncode({
         'full_name': fullName,
+        'email': email,
       }),
     );
 
