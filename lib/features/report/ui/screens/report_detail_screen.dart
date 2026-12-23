@@ -58,8 +58,8 @@ class ReportDetailScreen extends StatelessWidget {
     final isRejected = status == 'rejected';
 
     final mapLocation = report['map_location'];
-    final latRaw = mapLocation?['latitude'];
-    final lngRaw = mapLocation?['longitude'];
+    final latRaw = mapLocation?['latitude'] ?? report['latitude'];
+    final lngRaw = mapLocation?['longitude'] ?? report['longitude'];
 
     final latitude = latRaw != null ? double.tryParse(latRaw.toString()) : null;
     final longitude = lngRaw != null

@@ -10,6 +10,8 @@ class ReportOutboxItem {
   final bool hasElevator;
   final bool hasDisabledToilet;
   final bool hasDisabledParking;
+  int crdtClock;
+  String crdtNodeId;
   final DateTime createdAt;
   String status; // 'pending', 'syncing', 'synced', 'failed'
   String? errorMessage;
@@ -25,6 +27,8 @@ class ReportOutboxItem {
     required this.hasElevator,
     required this.hasDisabledToilet,
     required this.hasDisabledParking,
+    this.crdtClock = 0,
+    this.crdtNodeId = '',
     DateTime? createdAt,
     this.status = 'pending',
     this.errorMessage,
@@ -43,6 +47,8 @@ class ReportOutboxItem {
       'hasElevator': hasElevator,
       'hasDisabledToilet': hasDisabledToilet,
       'hasDisabledParking': hasDisabledParking,
+      'crdtClock': crdtClock,
+      'crdtNodeId': crdtNodeId,
       'createdAt': createdAt.toIso8601String(),
       'status': status,
       'errorMessage': errorMessage,
@@ -67,6 +73,8 @@ class ReportOutboxItem {
       hasElevator: map['hasElevator'] as bool? ?? false,
       hasDisabledToilet: map['hasDisabledToilet'] as bool? ?? false,
       hasDisabledParking: map['hasDisabledParking'] as bool? ?? false,
+      crdtClock: (map['crdtClock'] as num?)?.toInt() ?? 0,
+      crdtNodeId: map['crdtNodeId']?.toString() ?? '',
       createdAt: map['createdAt'] != null
           ? DateTime.tryParse(map['createdAt'].toString()) ?? DateTime.now()
           : DateTime.now(),

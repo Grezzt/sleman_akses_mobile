@@ -1,7 +1,4 @@
 import 'dart:io';
-import 'dart:convert';
-
-import 'package:crypto/crypto.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -13,6 +10,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/network/api_client.dart';
+import '../../../../core/services/crdt_clock_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/system_response_dialog.dart';
 import '../../data/models/report_outbox_item.dart';
@@ -764,34 +762,6 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
     );
   }
 
-  Future<String?> _uploadToCloudinary(String filePath) async {
-    const cloudName = 'debmlrrkg';
-    const apiKey = '195725588395627';
-    const apiSecret = 'ic2RR5Cu9EqJmtQJSVQDDMk-X2M';
-
-    final timestamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final signatureString = 'timestamp=$timestamp$apiSecret';
-    final bytes = utf8.encode(signatureString);
-    final signature = sha1.convert(bytes).toString();
-
-    final uri = Uri.parse(
-      'https://api.cloudinary.com/v1_1/$cloudName/image/upload',
-    );
-    final request = http.MultipartRequest('POST', uri)
-      ..fields['api_key'] = apiKey
-      ..fields['timestamp'] = timestamp.toString()
-      ..fields['signature'] = signature
-      ..files.add(await http.MultipartFile.fromPath('file', filePath));
-
-    final response = await request.send();
-    if (response.statusCode == 200) {
-      final responseData = await response.stream.bytesToString();
-      final jsonMap = jsonDecode(responseData);
-      return jsonMap['secure_url'];
-    }
-    return null;
-  }
-
   Future<void> _submitReport() async {
     setState(() {
       _isSubmitting = true;
@@ -872,7 +842,7 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
     try {
       List<String> uploadedUrls = [];
       for (var photo in _photos) {
-        final url = await _uploadToCloudinary(photo.path);
+        final url = await ReportSyncService().uploadReportPhoto(photo.path);
         if (url != null) {
           uploadedUrls.add(url);
         }
@@ -891,6 +861,9 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
       request.headers.addAll(headers);
 
       request.fields['uuid'] = reportUuid;
+      final crdtStamp = await CrdtClockService().tick();
+      request.fields['crdt_clock'] = crdtStamp.clock.toString();
+      request.fields['crdt_node_id'] = crdtStamp.nodeId;
       if (_position != null) {
         request.fields['latitude'] = _position!.latitude.toString();
         request.fields['longitude'] = _position!.longitude.toString();

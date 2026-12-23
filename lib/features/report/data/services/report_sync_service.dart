@@ -3,13 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:logger/logger.dart';
 
 import '../../../../core/network/api_client.dart';
+import '../../../../core/services/crdt_clock_service.dart';
 import '../models/report_outbox_item.dart';
 
 class ReportSyncService {
@@ -57,6 +57,11 @@ class ReportSyncService {
 
   /// Masukkan laporan ke dalam antrean offline lokal
   Future<void> enqueue(ReportOutboxItem item) async {
+    if (item.crdtClock <= 0 || item.crdtNodeId.isEmpty) {
+      final stamp = await CrdtClockService().tick();
+      item.crdtClock = stamp.clock;
+      item.crdtNodeId = stamp.nodeId;
+    }
     final box = _activeBox;
     await box.put(item.uuid, item.toMap());
     _updatePendingCount();
@@ -152,14 +157,14 @@ class ReportSyncService {
       item.status = 'syncing';
       await _activeBox.put(item.uuid, item.toMap());
 
-      // 1. Pastikan foto ter-upload ke Cloudinary jika belum
+      // 1. Pastikan foto ter-upload ke penyimpanan server jika belum
       final uploadedUrls = List<String>.from(item.remotePhotoUrls);
 
       if (uploadedUrls.isEmpty && item.localPhotoPaths.isNotEmpty) {
         for (var path in item.localPhotoPaths) {
           final file = File(path);
           if (await file.exists()) {
-            final url = await uploadToCloudinary(path);
+            final url = await uploadReportPhoto(path);
             if (url != null) {
               uploadedUrls.add(url);
             }
@@ -168,7 +173,7 @@ class ReportSyncService {
         item.remotePhotoUrls = uploadedUrls;
       }
 
-      if (uploadedUrls.isEmpty && item.localPhotoPaths.isNotEmpty) {
+      if (uploadedUrls.isEmpty) {
         throw Exception('Gagal mengunggah foto laporan ke server penyimpanan.');
       }
 
@@ -184,6 +189,10 @@ class ReportSyncService {
       request.fields['uuid'] = item.uuid;
       request.fields['latitude'] = item.latitude.toString();
       request.fields['longitude'] = item.longitude.toString();
+      request.fields['crdt_clock'] = item.crdtClock.toString();
+      if (item.crdtNodeId.isNotEmpty) {
+        request.fields['crdt_node_id'] = item.crdtNodeId;
+      }
 
       // Categories mapping
       request.fields['categories[0][id]'] = '1';
@@ -198,9 +207,7 @@ class ReportSyncService {
       request.fields['categories[3][id]'] = '3';
       request.fields['categories[3][available]'] = item.hasDisabledParking ? '1' : '0';
 
-      request.fields['photo_url'] = uploadedUrls.isNotEmpty
-          ? uploadedUrls.join(',')
-          : 'https://res.cloudinary.com/debmlrrkg/image/upload/v1779663916/IMG_2082-scaled_y65ag6.jpg';
+      request.fields['photo_url'] = uploadedUrls.join(',');
 
       final streamedResponse = await request.send().timeout(const Duration(seconds: 30));
 
@@ -230,29 +237,24 @@ class ReportSyncService {
     }
   }
 
-  /// Upload file foto ke Cloudinary
-  Future<String?> uploadToCloudinary(String filePath) async {
-    const cloudName = 'debmlrrkg';
-    const apiKey = '195725588395627';
-    const apiSecret = 'ic2RR5Cu9EqJmtQJSVQDDMk-X2M';
+  /// Upload file foto laporan melalui backend (kredensial Cloudinary aman di server)
+  Future<String?> uploadReportPhoto(String filePath) async {
+    final uri = Uri.parse('${ApiClient.baseUrl}/media/upload');
+    final request = http.MultipartRequest('POST', uri);
 
-    final timestamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final signatureString = 'timestamp=$timestamp$apiSecret';
-    final bytes = utf8.encode(signatureString);
-    final signature = sha1.convert(bytes).toString();
-
-    final uri = Uri.parse('https://api.cloudinary.com/v1_1/$cloudName/image/upload');
-    final request = http.MultipartRequest('POST', uri)
-      ..fields['api_key'] = apiKey
-      ..fields['timestamp'] = timestamp.toString()
-      ..fields['signature'] = signature
-      ..files.add(await http.MultipartFile.fromPath('file', filePath));
+    final headers = Map<String, String>.from(ApiClient.headers);
+    headers.remove('Content-Type');
+    request.headers.addAll(headers);
+    request.files.add(await http.MultipartFile.fromPath('photo', filePath));
 
     final response = await request.send().timeout(const Duration(seconds: 25));
-    if (response.statusCode == 200) {
+    if (response.statusCode == 200 || response.statusCode == 201) {
       final responseData = await response.stream.bytesToString();
       final jsonMap = jsonDecode(responseData);
-      return jsonMap['secure_url'];
+      final data = jsonMap['data'];
+      if (data is Map && data['photo_url'] != null) {
+        return data['photo_url'].toString();
+      }
     }
     return null;
   }

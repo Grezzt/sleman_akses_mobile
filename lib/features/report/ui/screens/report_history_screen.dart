@@ -7,14 +7,17 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:sleman_akses_mobile/features/report/ui/screens/report_detail_screen.dart';
 import 'package:sleman_akses_mobile/features/report/ui/widgets/offline_queue_banner.dart';
 
+final GlobalKey<ReportHistoryScreenState> reportHistoryKey =
+    GlobalKey<ReportHistoryScreenState>();
+
 class ReportHistoryScreen extends StatefulWidget {
   const ReportHistoryScreen({super.key});
 
   @override
-  State<ReportHistoryScreen> createState() => _ReportHistoryScreenState();
+  State<ReportHistoryScreen> createState() => ReportHistoryScreenState();
 }
 
-class _ReportHistoryScreenState extends State<ReportHistoryScreen>
+class ReportHistoryScreenState extends State<ReportHistoryScreen>
     with SingleTickerProviderStateMixin {
   bool _isLoading = true;
   String? _errorMessage;
@@ -53,11 +56,21 @@ class _ReportHistoryScreenState extends State<ReportHistoryScreen>
     super.dispose();
   }
 
-  Future<void> _fetchReports() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+  void refresh() {
+    _fetchReports(silent: true);
+  }
+
+  Future<void> _fetchReports({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    } else {
+      setState(() {
+        _errorMessage = null;
+      });
+    }
 
     try {
       final uri = Uri.parse('${ApiClient.baseUrl}/reports');
