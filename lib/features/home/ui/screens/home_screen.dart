@@ -4,6 +4,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:sleman_akses_mobile/core/services/push_notification_service.dart';
 import 'package:sleman_akses_mobile/core/theme/app_theme.dart';
 import 'package:sleman_akses_mobile/core/widgets/system_response_dialog.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -15,6 +16,8 @@ import '../../../report/ui/screens/report_history_screen.dart';
 import '../../../auth/logic/auth_controller.dart';
 import '../../../profile/ui/screens/profile_tab.dart';
 import '../../../article/ui/screens/article_tab.dart';
+import '../../../notification/logic/notification_controller.dart';
+import '../../../notification/ui/screens/notification_screen.dart';
 import '../../data/datasources/home_remote_data_source.dart';
 import '../../data/home_repository.dart';
 import '../../data/models/facility_category.dart';
@@ -69,16 +72,32 @@ class HomeScreenState extends State<HomeScreen> {
     _controller.load();
     _requestAndFetchLocation(moveCamera: true, zoom: 14.0);
 
-    // Fetch profile data
+    // Fetch profile data & daftarkan device token push notification
     Future.microtask(() {
       if (mounted) {
         context.read<AuthController>().fetchProfile();
+        context.read<NotificationController>().load(silent: true);
+        PushNotificationService().registerDeviceTokenIfAuthenticated();
       }
     });
+    PushNotificationService().foregroundMessageTick.addListener(
+      _handleForegroundPush,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      PushNotificationService().flushPendingNavigation();
+    });
+  }
+
+  void _handleForegroundPush() {
+    if (!mounted) return;
+    context.read<NotificationController>().load(silent: true);
   }
 
   @override
   void dispose() {
+    PushNotificationService().foregroundMessageTick.removeListener(
+      _handleForegroundPush,
+    );
     _debounce?.cancel();
     _positionStreamSub?.cancel();
     _voiceService.stop();
@@ -98,8 +117,8 @@ class HomeScreenState extends State<HomeScreen> {
             _buildExploreTab(context),
             _buildFacilitiesTab(context),
             const ArticleTab(),
-            const ReportHistoryScreen(),
-            const ProfileTab(),
+            ReportHistoryScreen(key: reportHistoryKey),
+            ProfileTab(key: profileTabKey),
           ],
         ),
       ),
@@ -111,6 +130,12 @@ class HomeScreenState extends State<HomeScreen> {
                 setState(() {
                   _selectedIndex = index;
                 });
+                if (index == 3) {
+                  reportHistoryKey.currentState?.refresh();
+                }
+                if (index == 4) {
+                  profileTabKey.currentState?.reload();
+                }
               },
         destinations: const [
           NavigationDestination(
@@ -141,6 +166,13 @@ class HomeScreenState extends State<HomeScreen> {
         ],
       ),
     );
+  }
+
+  void openHistoryTab() {
+    setState(() {
+      _selectedIndex = 3;
+    });
+    reportHistoryKey.currentState?.refresh();
   }
 
   void openLocationOnMap(double lat, double lng) {
@@ -733,23 +765,6 @@ class HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildPlaceholderTab(BuildContext context, String label) {
-    return Center(
-      child: SystemResponseDialog.success(
-        title: 'Segera Hadir!',
-        description: 'Fitur $label sedang dalam tahap pengembangan.',
-        buttonText: 'Kembali ke Beranda',
-        imagePath: 'public/maskot-genit.svg',
-        shadowColor: AppTheme.textOnsurface,
-        onButtonPressed: () {
-          setState(() {
-            _selectedIndex = 0;
-          });
-        },
-      ),
-    );
-  }
-
   Widget _buildErrorState(BuildContext context, String message) {
     return Center(
       child: Padding(
@@ -945,23 +960,57 @@ class HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-        _buildIconActionButton(
-          context, 
-          Icons.notifications_none,
-          onTap: () {
-            showDialog(
-              context: context,
-              builder: (context) => Dialog(
-                backgroundColor: Colors.transparent,
-                child: SystemResponseDialog.success(
-                  title: 'Segera Hadir!',
-                  description: 'Fitur Notifikasi sedang dalam tahap pengembangan.',
-                  buttonText: 'Tutup',
-                  imagePath: 'public/maskot-genit.svg',
-                  shadowColor: AppTheme.textOnsurface,
-                  onButtonPressed: () => Navigator.pop(context),
+        Consumer<NotificationController>(
+          builder: (context, notifications, _) {
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                _buildIconActionButton(
+                  context,
+                  Icons.notifications_none,
+                  onTap: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const NotificationScreen(),
+                      ),
+                    );
+                    if (mounted) {
+                      if (context.mounted) {
+                        context.read<NotificationController>().load(silent: true);
+                      }
+                    }
+                  },
                 ),
-              ),
+                if (notifications.unreadCount > 0)
+                  Positioned(
+                    top: -4,
+                    right: -4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      constraints: const BoxConstraints(minWidth: 18),
+                      decoration: BoxDecoration(
+                        color: AppTheme.error,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
+                      child: Text(
+                        notifications.unreadCount > 99
+                            ? '99+'
+                            : '${notifications.unreadCount}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             );
           },
         ),
@@ -1251,13 +1300,24 @@ class HomeScreenState extends State<HomeScreen> {
 
       // Fit bounds rute agar seluruh jalur terlihat
       if (route.points.isNotEmpty) {
-        final bounds = LatLngBounds.fromPoints(route.points);
-        _mapController.fitCamera(
-          CameraFit.bounds(
-            bounds: bounds,
-            padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 70),
-          ),
+        final firstPoint = route.points.first;
+        final isSinglePoint = route.points.every(
+          (point) =>
+              point.latitude == firstPoint.latitude &&
+              point.longitude == firstPoint.longitude,
         );
+
+        if (isSinglePoint) {
+          _mapController.move(firstPoint, 17.0);
+        } else {
+          final bounds = LatLngBounds.fromPoints(route.points);
+          _mapController.fitCamera(
+            CameraFit.bounds(
+              bounds: bounds,
+              padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 70),
+            ),
+          );
+        }
       }
 
       if (autoStartLive) {
@@ -1637,7 +1697,6 @@ class HomeScreenState extends State<HomeScreen> {
                       );
                       final isAvailable =
                           match.category.isNotEmpty && match.available == true;
-                      final icon = isAvailable ? Icons.accessible : Icons.block;
                       final iconColor = isAvailable
                           ? colorScheme.primary
                           : AppTheme.border;
